@@ -1,0 +1,49 @@
+{
+  "name": "pi-priority",
+  "version": "0.1.0",
+  "description": "Per-session request priority for pi - injects a top-level `priority` integer (vLLM-compatible) into the provider request body.",
+  "type": "module",
+  "main": "./index.ts",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "files": [
+    "index.ts",
+    "README.md",
+    "LICENSE"
+  ],
+  "pi": {
+    "extensions": [
+      "./index.ts"
+    ]
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test test/*.test.ts"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": ">=0.80.0"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "1.10.0",
+    "@types/node": "^24.12.4",
+    "tsx": "^4.23.1",
+    "typescript": "^5.9.3"
+  },
+  "keywords": [
+    "pi-package",
+    "pi",
+    "pi-extension",
+    "priority",
+    "vllm",
+    "llama.cpp"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/memory-thrasher/pi-priority.git"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
