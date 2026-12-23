@@ -200,6 +200,49 @@ test("/priority rejects an invalid argument without appending", async () => {
 	assert.equal(notifications[0][1], "error");
 });
 
+test("/priority with no argument views the current priority without changing it", async () => {
+	const { pi, commands, appended } = makePi();
+	ext(pi);
+	const cmd = commands["priority"];
+
+	const notifications: Array<[string, string]> = [];
+	await cmd.handler("", makeCtx([entry("high")], undefined, notifications));
+	assert.equal(appended.length, 0, "viewing must not append an entry");
+	assert.equal(notifications.length, 1);
+	assert.equal(notifications[0][1], "info");
+	assert.match(notifications[0][0], /high/);
+	assert.match(notifications[0][0], /-10/);
+});
+
+test("/priority with no argument and nothing set reports normal", async () => {
+	const { pi, commands, appended } = makePi();
+	ext(pi);
+	const cmd = commands["priority"];
+
+	const notifications: Array<[string, string]> = [];
+	await cmd.handler(undefined, makeCtx([], undefined, notifications));
+	assert.equal(appended.length, 0, "viewing must not append an entry");
+	assert.equal(notifications.length, 1);
+	assert.match(notifications[0][0], /normal/);
+});
+
+test("/priority with no argument inherits the parent session's level for a subagent", async () => {
+	const { pi, commands, appended } = makePi();
+	ext(pi);
+	const cmd = commands["priority"];
+
+	const parent = withTempParent([JSON.stringify(entry("urgent"))]);
+	try {
+		const notifications: Array<[string, string]> = [];
+		await cmd.handler(undefined, makeCtx([], parent, notifications));
+		assert.equal(appended.length, 0, "viewing must not append an entry");
+		assert.equal(notifications.length, 1);
+		assert.match(notifications[0][0], /urgent/);
+	} finally {
+		rmSync(parent, { force: true });
+	}
+});
+
 // ---- anti-memory gate --------------------------------------------------------------
 
 test("source contains no console logging and no body/priority logging", () => {

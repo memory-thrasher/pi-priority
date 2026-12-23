@@ -88,36 +88,63 @@ export function levelFromSessionFile(path: string): string | undefined {
 	return levelFromEntries(entries);
 }
 
+/** Minimal session-manager surface needed to resolve the effective priority. */
+interface PrioritySessionManager {
+	getBranch(fromId?: string): readonly unknown[];
+	getHeader(): { parentSession?: string } | null;
+}
+
+/**
+ * The effective priority level for a session: its own latest recorded level, or
+ * - when it has none - the spawning session's latest level (subagent
+ * inheritance). Returns undefined when neither has one.
+ */
+export function effectiveLevel(sessionManager: PrioritySessionManager): string | undefined {
+	let level = levelFromEntries(sessionManager.getBranch());
+	if (level === undefined) {
+		const parentSession = sessionManager.getHeader()?.parentSession;
+		if (parentSession) level = levelFromSessionFile(parentSession);
+	}
+	return level;
+}
+
 export default function (pi: ExtensionAPI) {
 	pi.registerCommand("priority", {
-		description: "Set this session's request priority (urgent, high, normal, low, backburner)",
+		description: "Set or view this session's request priority (urgent, high, normal, low, backburner); no argument to view",
 		getArgumentCompletions: (prefix: string) => {
 			const items = Object.keys(LEVELS).map((value) => ({ value, label: value }));
 			const filtered = items.filter((item) => item.value.startsWith(prefix));
 			return filtered.length > 0 ? filtered : null;
 		},
 		handler: async (args, ctx) => {
-			const level = (args ?? "").trim().toLowerCase();
-			if (!(level in LEVELS)) {
+			const raw = (args ?? "").trim().toLowerCase();
+			if (raw === "") {
+				// No argument: view the current priority without changing it.
+				const current = effectiveLevel(ctx.sessionManager);
 				ctx.ui.notify(
-					`Unknown priority "${level || "(none)"}". Use one of: ${Object.keys(LEVELS).join(", ")}`,
+					current === undefined
+						? "Session priority: normal (0), not set explicitly"
+						: `Session priority: ${current} (${LEVELS[current]})`,
+					"info",
+				);
+				return;
+			}
+			if (!(raw in LEVELS)) {
+				ctx.ui.notify(
+					`Unknown priority "${raw}". Use one of: ${Object.keys(LEVELS).join(", ")}`,
 					"error",
 				);
 				return;
 			}
-			pi.appendEntry(ENTRY_TYPE, { level });
-			ctx.ui.notify(`Session priority: ${level}`, "info");
+			pi.appendEntry(ENTRY_TYPE, { level: raw });
+			ctx.ui.notify(`Session priority: ${raw}`, "info");
 		},
 	});
 
 	pi.on("before_provider_request", (event, ctx) => {
 		// The session's own priority wins; a subagent with none of its own
 		// inherits the spawning session's latest priority.
-		let level = levelFromEntries(ctx.sessionManager.getBranch());
-		if (level === undefined) {
-			const parentSession = ctx.sessionManager.getHeader()?.parentSession;
-			if (parentSession) level = levelFromSessionFile(parentSession);
-		}
+		const level = effectiveLevel(ctx.sessionManager);
 		const priority = levelToNumber(level);
 		// No priority set, or the default (normal = 0): leave the payload alone.
 		if (priority === undefined || priority === 0) return undefined;
